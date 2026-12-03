@@ -1,6 +1,5 @@
 package com.example.habitstep;
 
-import android.content.Context;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -9,9 +8,8 @@ import android.hardware.SensorManager;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
-import com.getcapacitor.PluginResult;
+import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import com.getcapacitor.annotation.PluginMethod;
 
 @CapacitorPlugin(name = "StepSensor")
 public class StepSensorPlugin extends Plugin {
@@ -25,10 +23,10 @@ public class StepSensorPlugin extends Plugin {
         if (sensorManager == null) {
             sensorManager = getContext().getSystemService(SensorManager.class);
         }
-        if (stepSensor == null) {
+        if (stepSensor == null && sensorManager != null) {
             stepSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
         }
-        if (!listening && stepSensor != null) {
+        if (!listening && stepSensor != null && sensorManager != null) {
             sensorManager.registerListener(new SensorEventListener() {
                 @Override
                 public void onSensorChanged(SensorEvent event) {
@@ -45,8 +43,8 @@ public class StepSensorPlugin extends Plugin {
         }
     }
 
-    @PluginMethod(returnType = PluginMethod.ReturnType.Promise, callback = "getStepCount", thread = 0)
-    public void getStepCount(final PluginCall call) {
+    @PluginMethod(returnType = PluginMethod.RETURN_PROMISE)
+    public void getStepCount(PluginCall call) {
         initSensor();
         JSObject result = new JSObject();
         result.put("steps", (double) cachedSteps);
