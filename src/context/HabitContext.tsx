@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { Habit, HabitCompletion, DailyStep, Workout, AppSettings, TargetFps, AnimationSpeed } from '../types';
 import { currentDateKey } from '../utils/dateUtils';
 import StepSensor from '../plugins/stepSensor';
@@ -38,8 +38,56 @@ const STORAGE_KEYS = {
   WORKOUTS: 'habitstep_workouts',
   DAILY_STEPS: 'habitstep_daily_steps',
   STEP_GOAL: 'habitstep_step_goal',
+  STEP_BASELINE: 'habitstep_step_baseline',
   SETTINGS: 'habitstep_settings_v2'
 };
+
+/**
+ * The Android step counter sensor reports a cumulative value since the device
+ * booted (and resets to 0 on reboot). We keep a baseline so we can show the
+ * number of steps taken *today* instead of the lifetime counter.
+ */
+interface StepBaseline {
+  dateKey: string;
+  /** Raw sensor value when the baseline was taken. */
+  raw: number;
+  /** Steps already accumulated today before `raw` was captured. */
+  base: number;
+}
+
+function readStepBaseline(): StepBaseline | null {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEYS.STEP_BASELINE);
+    if (!stored) return null;
+    const parsed = JSON.parse(stored);
+    if (
+      typeof parsed?.dateKey === 'string' &&
+      typeof parsed?.raw === 'number' &&
+      typeof parsed?.base === 'number'
+    ) {
+      return parsed as StepBaseline;
+    }
+  } catch (e) {
+    console.error(e);
+  }
+  return null;
+}
+
+function writeStepBaseline(baseline: StepBaseline) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.STEP_BASELINE, JSON.stringify(baseline));
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function clearStepBaseline() {
+  try {
+    localStorage.removeItem(STORAGE_KEYS.STEP_BASELINE);
+  } catch (e) {
+    console.error(e);
+  }
+}
 
 const DEFAULT_STEP_GOAL = 5000;
 
@@ -218,6 +266,12 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const todayKey = currentDateKey();
   const stepsToday = dailyStepsHistory[todayKey] ?? 0;
+
+  // Keep a ref so async polling callbacks always see the latest history
+  const dailyStepsHistoryRef = useRef(dailyStepsHistory);
+  useEffect(() => {
+    dailyStepsHistoryRef.current = dailyStepsHistory;
+  }, [dailyStepsHistory]);
 
   // Step sensor availability & simulation
   const [stepSensorAvailable, setStepSensorAvailable] = useState<boolean>(false);
@@ -442,17 +496,42 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // Real device step sensor via Capacitor native plugin — poll & sync steps into state
   useEffect(() => {
     let cancelled = false;
+    let sensorErrorLogged = false;
 
     const loadDeviceSteps = async () => {
       try {
         const res = await StepSensor.getStepCount();
         if (cancelled) return;
-        const steps = res?.steps ?? 0;
+
+        // Raw value is cumulative since boot, so derive today's steps from a baseline
+        const raw = Math.max(0, Math.floor(res?.steps ?? 0));
         const key = currentDateKey();
-        setDailyStepsHistory((prev) => ({ ...prev, [key]: steps }));
+        let baseline = readStepBaseline();
+
+        if (!baseline || baseline.dateKey !== key || raw < baseline.raw) {
+          // First reading, a new day, or the device rebooted (counter reset).
+          // On reboot, carry over the steps already recorded today.
+          const carriedOver =
+            baseline && baseline.dateKey === key
+              ? dailyStepsHistoryRef.current[key] ?? 0
+              : 0;
+          baseline = { dateKey: key, raw, base: carriedOver };
+          writeStepBaseline(baseline);
+        }
+
+        const steps = Math.max(0, baseline.base + Math.max(0, raw - baseline.raw));
+        setDailyStepsHistory((prev) =>
+          prev[key] === steps ? prev : { ...prev, [key]: steps }
+        );
         syncStepHabits(steps, key);
+        setStepSensorAvailable(true);
       } catch (e) {
-        // Native step sensor plugin unavailable (e.g., web/desktop) — keep current steps
+        // Native step sensor plugin unavailable (web/desktop), permission
+        // denied, or a permission request is already in progress.
+        if (!sensorErrorLogged) {
+          console.warn('Step sensor unavailable:', e);
+          sensorErrorLogged = true;
+        }
       }
     };
 
@@ -589,6 +668,7 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setDailyStepsHistory({ [key]: 3420 });
     setStepGoal(DEFAULT_STEP_GOAL);
     setSettings(DEFAULT_SETTINGS);
+    clearStepBaseline();
     triggerHaptic();
   }, [triggerHaptic]);
 
@@ -599,6 +679,7 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setWorkouts([]);
     const key = currentDateKey();
     setDailyStepsHistory({ [key]: 0 });
+    clearStepBaseline();
     triggerHaptic();
   }, [triggerHaptic]);
 

@@ -63,22 +63,5 @@ jobs:
         with:
           tag_name: v${{ steps.version.outputs.version }}
           name: HabitStep v${{ steps.version.outputs.version }}
-          body: |
-            ## HabitStep v${{ steps.version.outputs.version }}
-
-            ### Details
-            Android habit tracker & step counter — offline, local storage.
-
-            ### New features
-            - Real device step counting via native Android step sensor (Capacitor `StepSensor` plugin using `Sensor.TYPE_STEP_COUNTER`).
-
-            ### Fixes
-            - App shell now uses a fixed height (`h-screen` + `overflow-hidden`) so the main content area scrolls correctly.
-            - Step sensor listener is registered during plugin `load()` for reliable step readings.
-
-            ### Removals
-            - None.
-
-            ---
-            Install the APK below and reinstall/update when cutting a new version.
+          body_path: RELEASE_NOTES.md
           files: android/app/build/outputs/apk/release/*.apk
