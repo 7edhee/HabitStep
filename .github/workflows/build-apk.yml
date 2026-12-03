@@ -53,9 +53,32 @@ jobs:
           name: HabitStep-release-apk
           path: android/app/build/outputs/apk/release/app-release.apk
 
+      - name: Get app version
+        id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
+
       - name: Publish APK to GitHub Release
         if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.release.tag_name || 'v1.0.0' }}
+          tag_name: v${{ steps.version.outputs.version }}
+          name: HabitStep v${{ steps.version.outputs.version }}
+          body: |
+            ## HabitStep v${{ steps.version.outputs.version }}
+
+            ### Details
+            Android habit tracker & step counter — offline, local storage.
+
+            ### New features
+            - Real device step counting via native Android step sensor (Capacitor `StepSensor` plugin using `Sensor.TYPE_STEP_COUNTER`).
+
+            ### Fixes
+            - App shell now uses a fixed height (`h-screen` + `overflow-hidden`) so the main content area scrolls correctly.
+            - Step sensor listener is registered during plugin `load()` for reliable step readings.
+
+            ### Removals
+            - None.
+
+            ---
+            Install the APK below and reinstall/update when cutting a new version.
           files: android/app/build/outputs/apk/release/*.apk
