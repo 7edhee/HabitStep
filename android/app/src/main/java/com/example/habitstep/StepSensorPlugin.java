@@ -19,6 +19,12 @@ public class StepSensorPlugin extends Plugin {
     private int cachedSteps = 0;
     private boolean listening = false;
 
+    @Override
+    public void load() {
+        // Register the step counter sensor as soon as the plugin loads
+        initSensor();
+    }
+
     private void initSensor() {
         if (sensorManager == null) {
             sensorManager = getContext().getSystemService(SensorManager.class);
