@@ -28,7 +28,7 @@ export interface Workout {
   timestamp: number;
 }
 
-export type TabType = 'today' | 'habits' | 'stats' | 'settings';
+export type TabType = 'today' | 'habits' | 'stats' | 'analytics' | 'settings';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 

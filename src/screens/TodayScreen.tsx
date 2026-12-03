@@ -7,6 +7,7 @@ import { WorkoutRow } from '../components/WorkoutRow';
 import { AddWorkoutDialog } from '../components/AddWorkoutDialog';
 import { StepAdjustDialog } from '../components/StepAdjustDialog';
 import { CircularStepProgress } from '../components/CircularStepProgress';
+import { SectionFooter } from '../components/SectionFooter';
 import { ACCENT_THEMES } from '../utils/themeUtils';
 import { ChevronDown, Plus, Play, Square } from 'lucide-react';
 
@@ -452,6 +453,8 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onGoToHabits }) => {
           )}
         </section>
       </div>
+
+      <SectionFooter />
 
       {showAddWorkout && <AddWorkoutDialog onDismiss={() => setShowAddWorkout(false)} />}
       {showStepAdjust && <StepAdjustDialog onDismiss={() => setShowStepAdjust(false)} />}

@@ -3,6 +3,7 @@ import { useHabit } from '../context/HabitContext';
 import { StreakUtils } from '../utils/streakUtils';
 import { currentDateKey, addDays } from '../utils/dateUtils';
 import { ACCENT_THEMES } from '../utils/themeUtils';
+import { SectionFooter } from '../components/SectionFooter';
 import { RotateCcw } from 'lucide-react';
 
 export const StatsScreen: React.FC = () => {
@@ -198,6 +199,8 @@ export const StatsScreen: React.FC = () => {
           <span>Reset Demo Data</span>
         </button>
       </div>
+
+      <SectionFooter />
     </div>
   );
 };

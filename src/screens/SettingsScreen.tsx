@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useHabit } from '../context/HabitContext';
 import { ThemeMode, AccentColor, TargetFps, AnimationSpeed } from '../types';
 import { ACCENT_THEMES } from '../utils/themeUtils';
+import { SectionFooter } from '../components/SectionFooter';
 import {
   Sun,
   Moon,
@@ -567,6 +568,8 @@ export const SettingsScreen: React.FC = () => {
           </button>
         </div>
       </section>
+
+      <SectionFooter />
 
       {/* Clear All Confirmation Modal */}
       {showClearConfirm && (

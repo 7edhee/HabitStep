@@ -4,6 +4,7 @@ import { currentDateKey } from '../utils/dateUtils';
 import { StreakUtils } from '../utils/streakUtils';
 import { HabitCard } from '../components/HabitCard';
 import { AddHabitDialog } from '../components/AddHabitDialog';
+import { SectionFooter } from '../components/SectionFooter';
 import { ACCENT_THEMES } from '../utils/themeUtils';
 import { Plus } from 'lucide-react';
 
@@ -143,6 +144,8 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = () => {
           </div>
         )}
       </div>
+
+      <SectionFooter />
 
       {showAddHabit && <AddHabitDialog onDismiss={() => setShowAddHabit(false)} />}
     </div>

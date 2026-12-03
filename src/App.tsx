@@ -5,6 +5,7 @@ import { BottomBar } from './components/BottomBar';
 import { TodayScreen } from './screens/TodayScreen';
 import { HabitsScreen } from './screens/HabitsScreen';
 import { StatsScreen } from './screens/StatsScreen';
+import { AnalyticsScreen } from './screens/AnalyticsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 
 export const HabitStepApp: React.FC = () => {
@@ -30,6 +31,7 @@ export const HabitStepApp: React.FC = () => {
           )}
           {tab === 'habits' && <HabitsScreen onGoToToday={() => setTab('today')} />}
           {tab === 'stats' && <StatsScreen />}
+          {tab === 'analytics' && <AnalyticsScreen />}
           {tab === 'settings' && <SettingsScreen />}
         </main>
 
