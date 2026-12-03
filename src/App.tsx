@@ -14,14 +14,14 @@ export const HabitStepApp: React.FC = () => {
 
   return (
     <div
-      className={`min-h-screen flex justify-center transition-colors duration-200 ${
+      className={`h-screen flex justify-center overflow-hidden transition-colors duration-200 ${
         isDarkMode
           ? 'dark bg-[#050505] text-[#F2F0EB]'
           : 'bg-[#CBC8C0] text-[#0A0A0A]'
       }`}
     >
       {/* Android Mobile Portrait App Shell */}
-      <div className="w-full max-w-md min-h-screen bg-[#E2E0DA] dark:bg-[#121212] flex flex-col relative shadow-2xl border-x border-[#0A0A0A]/15 dark:border-white/15 transition-colors duration-200">
+      <div className="w-full max-w-md h-screen bg-[#E2E0DA] dark:bg-[#121212] flex flex-col relative shadow-2xl border-x border-[#0A0A0A]/15 dark:border-white/15 transition-colors duration-200">
         <main className="flex-1 overflow-y-auto overscroll-y-contain">
           {tab === 'today' && (
             <TodayScreen
