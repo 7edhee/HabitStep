@@ -1,18 +1,11 @@
-buildscript {
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
-    dependencies {
-        classpath 'com.android.tools.build:gradle:8.5.2'
-        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.23'
-    }
+tasks.register('assembleDebug', Exec) {
+    commandLine 'npm', 'run', 'build'
 }
 
-allprojects {
-    repositories {
-        google()
-        mavenCentral()
-    }
+tasks.register('build') {
+    dependsOn 'assembleDebug'
+}
+
+tasks.register('lint', Exec) {
+    commandLine 'npm', 'run', 'lint'
 }

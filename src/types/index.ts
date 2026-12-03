@@ -1,0 +1,51 @@
+export interface Habit {
+  id: number;
+  name: string;
+  goalSteps: number | null;
+  isActive: boolean;
+  createdAt: number;
+}
+
+export interface HabitCompletion {
+  id: number;
+  habitId: number;
+  dateKey: string; // YYYY-MM-DD
+  completed: boolean;
+  timestamp: number;
+}
+
+export interface DailyStep {
+  id?: number;
+  dateKey: string; // YYYY-MM-DD
+  steps: number;
+}
+
+export interface Workout {
+  id: number;
+  type: string;
+  minutes: number;
+  caloriesBurned: number | null;
+  timestamp: number;
+}
+
+export type TabType = 'today' | 'habits' | 'stats' | 'settings';
+
+export type ThemeMode = 'light' | 'dark' | 'system';
+
+export type AccentColor = 'vermilion' | 'indigo' | 'emerald' | 'rose' | 'amber' | 'cyan';
+
+export type TargetFps = 30 | 60 | 90 | 120;
+
+export type AnimationSpeed = 'instant' | 'snappy' | 'smooth';
+
+export interface AppSettings {
+  themeMode: ThemeMode;
+  accentColor: AccentColor;
+  enableConfetti: boolean;
+  enableVibration: boolean;
+  strideLengthCm: number;
+  showDistance: boolean;
+  targetFps: TargetFps;
+  animationSpeed: AnimationSpeed;
+  reduceMotion: boolean;
+}

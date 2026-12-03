@@ -1,0 +1,9 @@
+{
+  "name": "HabitStep",
+  "description": "Daily habit tracker, step counter, workout logger, and streak builder.",
+  "prompt": "Rewrite HabitStep Android app as a React application.",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

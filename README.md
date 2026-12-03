@@ -1,27 +1,47 @@
-# HabitStep
+# HabitStep (React Web Edition)
 
-Offline habit tracker and step counter for Android (Android 10 / API 26+ minimum, targets Android 10 / API 29).
+HabitStep is a responsive daily habit tracker, step counter, and workout logger rewritten from the original Android application as a modern React SPA.
 
-## App idea
+## Features
 
-- **Step Counter**: Uses the device's step sensor (`SensorManager` / `TYPE_STEP_COUNTER`) to count daily steps while the app is running, and persists the daily step total in a local Room database.
-- **Workout Log**: Add manual workout logs (type, duration, calories) or rely on step-based habits.
-- **Habits & Streaks**: Add daily habits (optionally with a step goal). Mark them done manually or let step goals auto-complete. Streak and best-streak counters are calculated locally.
+- **Step Counter & Tracking**:
+  - Live step counter with daily step goal progress bar (default 5,000 steps).
+  - Quick step adjustments (+500, +1,000) and step goal customization.
+  - Step simulation mode for testing or mobile device motion detection.
+  - Step-based habits automatically mark as completed once today's steps meet the goal.
+- **Workout Logging**:
+  - Log workouts with activity type, duration in minutes, and estimated calories burned.
+  - Quick activity presets (Running, Walking, Cycling, Swimming, HIIT, Yoga, Weight Training).
+  - Delete logged workouts.
+- **Habits & Streaks**:
+  - Add custom daily habits with optional step goals.
+  - One-tap check-in for manual habits.
+  - Current streak and all-time best streak calculations preserving the original business logic.
+  - Delete and manage habits.
+- **Stats & History**:
+  - 7-day visual step activity bar chart.
+  - Total workouts logged, active time, and total calories burned.
+  - All-time best streak and total check-ins completed.
+- **100% Offline & Private**:
+  - Persists all habits, completions, daily steps, and workouts locally in browser storage.
+  - No external account or network required.
 
-Everything runs **100% offline** — all data is stored in a local Room database (`habitstep.db`) and no network calls are made.
+## Tech Stack
 
-## Tech stack
+- **Framework**: React 18 + TypeScript + Vite
+- **Styling**: Tailwind CSS
+- **Icons**: Lucide React
+- **Animations**: Canvas Confetti for milestone completions
 
-- Kotlin
-- Jetpack Compose (Material 3)
-- Room + Flow (local persistence)
-- Android ViewModel + Sensors
-- minSdk 29, targetSdk 34, compileSdk 34
+## Getting Started
 
-## Build
+```bash
+# Install dependencies
+npm install
 
-1. Open the `HabitStep` folder in **Android Studio**.
-2. Let Gradle sync (downloads required dependencies).
-3. Run on an emulator or a physical device.
+# Start development server
+npm run dev
 
-Note: Physical devices without a real step counter sensor can still use manual workout logs and manual habits; the app detects sensor availability.
+# Production build
+npm run build
+```
