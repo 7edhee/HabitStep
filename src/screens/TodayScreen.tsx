@@ -157,7 +157,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onGoToHabits }) => {
             </h1>
             <p className="mt-2 text-xs font-medium text-[#0A0A0A]/55 dark:text-white/50 tabular-nums">
               {formatFriendlyDate(todayKey)}
-              {isSimulatingSteps ? ' · Live sensor active' : ''}
+              {isSimulatingSteps ? ' · Simulator running' : ''}
             </p>
           </div>
 
@@ -165,7 +165,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onGoToHabits }) => {
             <button
               type="button"
               onClick={toggleStepSimulation}
-              aria-label={isSimulatingSteps ? 'Stop live step sensor' : 'Start live step sensor'}
+              aria-label={isSimulatingSteps ? 'Stop step simulator' : 'Start step simulator'}
               className={`min-h-[44px] px-3 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                 isSimulatingSteps
                   ? `${currentAccent.bgClass} text-white`

@@ -37,6 +37,7 @@ public class StepSensorPlugin extends Plugin {
     private Sensor stepSensor;
     private int cachedSteps = 0;
     private boolean listening = false;
+    private boolean hasReading = false;
     private boolean requestingPermission = false;
     private boolean permissionDenied = false;
 
@@ -76,6 +77,7 @@ public class StepSensorPlugin extends Plugin {
                     public void onSensorChanged(SensorEvent event) {
                         if (event.values.length > 0) {
                             cachedSteps = (int) event.values[0];
+                            hasReading = true;
                         }
                         Log.d(TAG, "Sensor event, raw steps=" + cachedSteps);
                     }
@@ -98,7 +100,10 @@ public class StepSensorPlugin extends Plugin {
         // Raw value is the cumulative step count since the device booted.
         // The JS layer turns it into "steps today" using a stored baseline.
         result.put("steps", (double) cachedSteps);
-        Log.d(TAG, "getStepCount -> " + cachedSteps);
+        // `ready` is false until the sensor has emitted its first event.
+        // Without it, a default of 0 could be mistaken for a real baseline.
+        result.put("ready", hasReading);
+        Log.d(TAG, "getStepCount -> " + cachedSteps + " (ready=" + hasReading + ")");
         call.resolve(result);
     }
 

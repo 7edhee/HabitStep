@@ -10,9 +10,11 @@ HabitStep is an offline Android habit tracker, workout log and step counter. All
 
 ### Fixes
 
-- Step counter now requests the required **`ACTIVITY_RECOGNITION`** runtime permission (mandatory for step sensors on Android 10+ / Android 16). The sensor is only registered after the permission is granted, so readings no longer stay at 0.
-- Removed the erratic jumping/returning-to-zero behaviour caused by treating the sensor's lifetime value as today's steps.
-- Sensor listener is registered during plugin `load()` once permission is available, so counts start reliably at launch.
+- Fixed the **46,000+ step jump** on first use. The plugin used to return a default `0` before the sensor had produced its first reading, which was then saved as the baseline; the next reading made the whole lifetime counter appear as "steps today". The plugin now reports whether a real reading exists, and the app ignores readings until it does.
+- Invalid baselines created by the previous version are discarded automatically (new baseline storage), so the count self-heals after updating.
+- Step counter requests the required **`ACTIVITY_RECOGNITION`** runtime permission (mandatory for step sensors on Android 10+ / Android 16) and only registers the sensor once it is granted.
+- Sensor readings no longer jump or reset to zero during normal use.
+- The step simulator in the step editor is now labelled as a simulator instead of claiming to be the live sensor.
 - App shell uses a fixed height (`h-screen` + `overflow-hidden`) so the main content area scrolls correctly.
 
 ### Removals

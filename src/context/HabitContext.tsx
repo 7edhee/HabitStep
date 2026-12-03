@@ -38,7 +38,7 @@ const STORAGE_KEYS = {
   WORKOUTS: 'habitstep_workouts',
   DAILY_STEPS: 'habitstep_daily_steps',
   STEP_GOAL: 'habitstep_step_goal',
-  STEP_BASELINE: 'habitstep_step_baseline',
+  STEP_BASELINE: 'habitstep_step_baseline_v2',
   SETTINGS: 'habitstep_settings_v2'
 };
 
@@ -499,12 +499,19 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     let sensorErrorLogged = false;
 
     const loadDeviceSteps = async () => {
+      // Don't let live sensor readings overwrite the step simulator.
+      if (isSimulatingSteps) return;
       try {
         const res = await StepSensor.getStepCount();
         if (cancelled) return;
 
+        // Ignore the plugin's default 0 until the sensor has produced a real
+        // reading; otherwise 0 would be saved as the baseline and the full
+        // lifetime counter would show up as "steps today".
+        if (!res?.ready) return;
+
         // Raw value is cumulative since boot, so derive today's steps from a baseline
-        const raw = Math.max(0, Math.floor(res?.steps ?? 0));
+        const raw = Math.max(0, Math.floor(res.steps ?? 0));
         const key = currentDateKey();
         let baseline = readStepBaseline();
 
@@ -535,13 +542,20 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     };
 
+    // Discard any stale "today" value from older versions that lacked a
+    // valid sensor baseline (e.g. the 46,000+ jump).
+    const key = currentDateKey();
+    if (!readStepBaseline()) {
+      setDailyStepsHistory((prev) => (prev[key] === 0 ? prev : { ...prev, [key]: 0 }));
+    }
+
     loadDeviceSteps();
     const intervalId = setInterval(loadDeviceSteps, 5000);
     return () => {
       cancelled = true;
       clearInterval(intervalId);
     };
-  }, [syncStepHabits]);
+  }, [syncStepHabits, isSimulatingSteps]);
 
   // Add habit
   const addHabit = useCallback(
