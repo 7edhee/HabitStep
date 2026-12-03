@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { Habit, HabitCompletion, DailyStep, Workout, AppSettings, TargetFps, AnimationSpeed } from '../types';
 import { currentDateKey } from '../utils/dateUtils';
+import StepSensor from '../plugins/stepSensor';
 import confetti from 'canvas-confetti';
 
 interface HabitContextType {
@@ -437,6 +438,31 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setIsSimulatingSteps((prev) => !prev);
     triggerHaptic();
   }, [triggerHaptic]);
+
+  // Real device step sensor via Capacitor native plugin — poll & sync steps into state
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadDeviceSteps = async () => {
+      try {
+        const res = await StepSensor.getStepCount();
+        if (cancelled) return;
+        const steps = res?.steps ?? 0;
+        const key = currentDateKey();
+        setDailyStepsHistory((prev) => ({ ...prev, [key]: steps }));
+        syncStepHabits(steps, key);
+      } catch (e) {
+        // Native step sensor plugin unavailable (e.g., web/desktop) — keep current steps
+      }
+    };
+
+    loadDeviceSteps();
+    const intervalId = setInterval(loadDeviceSteps, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+    };
+  }, [syncStepHabits]);
 
   // Add habit
   const addHabit = useCallback(
