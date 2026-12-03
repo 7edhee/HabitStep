@@ -1,0 +1,9 @@
+{
+	"appId": "com.example.habitstep",
+	"appName": "HabitStep",
+	"webDir": "dist",
+	"android": {
+		"allowMixedContent": false,
+		"backgroundColor": "#E2E0DA"
+	}
+}

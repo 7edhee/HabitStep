@@ -44,4 +44,21 @@ npm run dev
 
 # Production build
 npm run build
+
+# Sync web assets to Android Capacitor project
+npm run cap:sync
 ```
+
+## Building the Android APK
+
+This project includes a Capacitor Android wrapper in `android/` (`com.example.habitstep`) and a GitHub Actions workflow in `.github/workflows/build-apk.yml`.
+
+- **GitHub Actions (No local Android Studio required)**:
+  1. Push or export this repository to GitHub.
+  2. Open the **Actions** tab and run (or wait for) the **Build Android APK** workflow.
+  3. Download the **`HabitStep-debug-apk`** artifact (`app-debug.apk`).
+
+- **Local Android Studio**:
+  1. Run `npm run cap:sync`.
+  2. Open the `android/` folder in Android Studio and select **Build > Build Bundle(s) / APK(s) > Build APK(s)**.
+
