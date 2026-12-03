@@ -5,6 +5,6 @@ export interface StepSensorPlugin {
   getStepCount(): Promise<{ steps: number }>;
 }
 
-const StepSensor: StepSensorPlugin = Capacitor.registerPlugin<StepSensor>('StepSensor');
+const StepSensor: StepSensorPlugin = Capacitor.registerPlugin<StepSensorPlugin>('StepSensor');
 
 export default StepSensor;
