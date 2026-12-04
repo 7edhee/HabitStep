@@ -44,6 +44,8 @@ export interface AppSettings {
   enableConfetti: boolean;
   enableVibration: boolean;
   strideLengthCm: number;
+  /** Multiplier applied to new sensor steps to calibrate against another tracker. */
+  stepCalibration: number;
   showDistance: boolean;
   targetFps: TargetFps;
   animationSpeed: AnimationSpeed;

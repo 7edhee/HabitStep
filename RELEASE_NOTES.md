@@ -4,17 +4,18 @@ HabitStep is an offline Android habit tracker, workout log and step counter. All
 
 ### New features
 
-- **Real device step counting** via the native Android step sensor (`Sensor.TYPE_STEP_COUNTER`) through a custom Capacitor `StepSensor` plugin.
-- **Daily step baselines**: the sensor's lifetime counter is converted into "steps today" and stays correct across midnight and device reboots.
-- Step-based habits now auto-complete as the sensor count reaches their goal.
+- **Step Sensor diagnostics** in Settings: live status, raw hardware counter, boot count, permission state, last reading time and any sensor error.
+- **Step calibration** slider (×0.50–×1.50): align the app's step count with your phone's built-in health tracker. Adjusts only new steps; 1.00 means no change.
+- **Reset step tracking** button: clears today's baseline and re-syncs from the current sensor reading.
+- Step readings now update every **2 seconds** (previously 5) for a more responsive count.
 
 ### Fixes
 
-- Fixed the **46,000+ step jump** on first use. The plugin used to return a default `0` before the sensor had produced its first reading, which was then saved as the baseline; the next reading made the whole lifetime counter appear as "steps today". The plugin now reports whether a real reading exists, and the app ignores readings until it does.
-- Invalid baselines created by the previous version are discarded automatically (new baseline storage), so the count self-heals after updating.
-- Step counter requests the required **`ACTIVITY_RECOGNITION`** runtime permission (mandatory for step sensors on Android 10+ / Android 16) and only registers the sensor once it is granted.
-- Sensor readings no longer jump or reset to zero during normal use.
-- The step simulator in the step editor is now labelled as a simulator instead of claiming to be the live sensor.
+- Detects **device reboots** using Android's boot count. The counter reset is handled without losing today's progress, and a temporary counter drop is no longer mistaken for a reboot.
+- Rejects **physically impossible jumps** (such as the full lifetime counter suddenly appearing as today's steps) and self-heals if an anomaly persists.
+- Old/invalid baselines from previous versions are discarded automatically, so any leftover 46,000+ value is cleared on first launch after updating.
+- Step sensor permission (`ACTIVITY_RECOGNITION`) is still requested on Android 10+ / Android 16, and the listener re-registers when returning to the app.
+- Manual step corrections (step editor) now re-anchor the sensor baseline, so they are no longer overwritten by the next sensor poll.
 - App shell uses a fixed height (`h-screen` + `overflow-hidden`) so the main content area scrolls correctly.
 
 ### Removals
