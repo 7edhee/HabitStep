@@ -14,7 +14,10 @@ import {
   Check,
   Pause,
   Play,
-  Activity
+  Activity,
+  Footprints,
+  Navigation,
+  MapPin
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -32,6 +35,9 @@ export const SettingsScreen: React.FC = () => {
     stepGoal,
     setStepGoal,
     stepDiagnostics,
+    locationDiagnostics,
+    startLocationTracking,
+    stopLocationTracking,
     resetStepTracking,
     exportData,
     importData,
@@ -110,6 +116,14 @@ export const SettingsScreen: React.FC = () => {
     : !stepDiagnostics.ready
     ? 'Waiting for first reading'
     : 'Sensor active';
+
+  const locationStatusLabel = !locationDiagnostics.permission
+    ? 'Location permission required'
+    : !locationDiagnostics.tracking
+    ? 'Not tracking'
+    : !locationDiagnostics.ready
+    ? 'Waiting for GPS fix'
+    : 'Location tracking active';
 
   const handleTestConfetti = () => {
     try {
@@ -519,108 +533,258 @@ export const SettingsScreen: React.FC = () => {
         </section>
       </div>
 
-      {/* 4. Step Sensor Diagnostics & Calibration */}
+      {/* 4. Step Counting: method, diagnostics & calibration */}
       <section className="px-5 py-6 border-b border-[#0A0A0A]/15 dark:border-white/15 space-y-5">
         <div>
-          <h2 className="text-base font-semibold tracking-tight">Step Sensor</h2>
+          <h2 className="text-base font-semibold tracking-tight">Step Counting</h2>
           <p className="text-xs text-[#0A0A0A]/55 dark:text-white/50 mt-0.5">
-            Live hardware status and calibration for the step counter.
+            Choose how steps are counted, and check the live status of the active method.
           </p>
         </div>
 
-        <div className="border border-[#0A0A0A]/15 dark:border-white/15 p-4 space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Activity
-                className={`w-4 h-4 ${
-                  stepStatusLabel === 'Sensor active'
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-[#FA2A0A] dark:text-[#FF4B2B]'
-                }`}
-              />
-              <span className="text-sm font-medium">{stepStatusLabel}</span>
-            </div>
+        {/* Counting method selector */}
+        <div>
+          <span className="block text-xs font-medium text-[#0A0A0A]/60 dark:text-white/55 mb-2.5">
+            Counting Method
+          </span>
+          <div className="grid grid-cols-2 border border-[#0A0A0A]/20 dark:border-white/20">
             <button
               type="button"
-              onClick={() => {
-                if (window.confirm("Reset today's step count and re-sync from the sensor?")) {
-                  resetStepTracking();
-                }
-              }}
-              className="min-h-[44px] px-3 rounded-full border border-[#0A0A0A]/20 dark:border-white/20 text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-[#0A0A0A]/5 dark:hover:bg-white/5"
+              onClick={() => updateSettings({ stepCountingMethod: 'sensor' })}
+              className={`min-h-[52px] flex items-center justify-center gap-2 text-xs font-semibold border-r border-[#0A0A0A]/20 dark:border-white/20 transition-colors cursor-pointer ${
+                settings.stepCountingMethod === 'sensor'
+                  ? 'bg-[#0A0A0A] text-[#F2F0EB] dark:bg-[#F2F0EB] dark:text-[#0A0A0A]'
+                  : 'hover:bg-[#0A0A0A]/5 dark:hover:bg-white/5'
+              }`}
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset</span>
+              <Footprints className="w-4 h-4" />
+              <span>Motion Sensor</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => updateSettings({ stepCountingMethod: 'location' })}
+              className={`min-h-[52px] flex items-center justify-center gap-2 text-xs font-semibold transition-colors cursor-pointer ${
+                settings.stepCountingMethod === 'location'
+                  ? 'bg-[#0A0A0A] text-[#F2F0EB] dark:bg-[#F2F0EB] dark:text-[#0A0A0A]'
+                  : 'hover:bg-[#0A0A0A]/5 dark:hover:bg-white/5'
+              }`}
+            >
+              <Navigation className="w-4 h-4" />
+              <span>Location (GPS)</span>
             </button>
           </div>
-
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px]">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[#0A0A0A]/55 dark:text-white/50">Raw counter</span>
-              <span className="font-semibold tabular-nums">
-                {stepDiagnostics.raw.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[#0A0A0A]/55 dark:text-white/50">Boot count</span>
-              <span className="font-semibold tabular-nums">{stepDiagnostics.bootCount}</span>
-            </div>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[#0A0A0A]/55 dark:text-white/50">Sensor</span>
-              <span className="font-semibold">
-                {stepDiagnostics.sensorPresent ? 'Present' : 'Not found'}
-              </span>
-            </div>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[#0A0A0A]/55 dark:text-white/50">Permission</span>
-              <span className="font-semibold">
-                {stepDiagnostics.permission ? 'Granted' : 'Missing'}
-              </span>
-            </div>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[#0A0A0A]/55 dark:text-white/50">Last reading</span>
-              <span className="font-semibold tabular-nums">
-                {stepDiagnostics.lastUpdate
-                  ? new Date(stepDiagnostics.lastUpdate).toLocaleTimeString()
-                  : '—'}
-              </span>
-            </div>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[#0A0A0A]/55 dark:text-white/50">Ready</span>
-              <span className="font-semibold">{stepDiagnostics.ready ? 'Yes' : 'Waiting'}</span>
-            </div>
-          </div>
-
-          {stepDiagnostics.error && (
-            <p className="text-[11px] text-[#FA2A0A] dark:text-[#FF4B2B] break-words">
-              {stepDiagnostics.error}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <div className="flex items-baseline justify-between mb-2">
-            <label className="text-xs font-medium text-[#0A0A0A]/60 dark:text-white/55">
-              Step Calibration
-            </label>
-            <span className="text-xs font-semibold tabular-nums">
-              ×{settings.stepCalibration.toFixed(2)}
-            </span>
-          </div>
-          <input
-            type="range"
-            min="0.5"
-            max="1.5"
-            step="0.01"
-            value={settings.stepCalibration}
-            onChange={(e) => updateSettings({ stepCalibration: parseFloat(e.target.value) })}
-            className="w-full cursor-pointer"
-            style={{ accentColor: currentAccent.primaryHex }}
-          />
-          <p className="text-[11px] text-[#0A0A0A]/55 dark:text-white/50 mt-1.5">
-            Adjust if this app's count differs from your phone's health app. 1.00 means no change.
+          <p className="text-[11px] text-[#0A0A0A]/55 dark:text-white/50 mt-2">
+            {settings.stepCountingMethod === 'sensor'
+              ? "Uses the phone's motion coprocessor. Very low battery use and works indoors."
+              : 'Converts GPS distance into steps using your stride length. Best outdoors; needs location permission.'}
           </p>
         </div>
+
+        {settings.stepCountingMethod === 'sensor' ? (
+          <div className="border border-[#0A0A0A]/15 dark:border-white/15 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Activity
+                  className={`w-4 h-4 ${
+                    stepStatusLabel === 'Sensor active'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-[#FA2A0A] dark:text-[#FF4B2B]'
+                  }`}
+                />
+                <span className="text-sm font-medium">{stepStatusLabel}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm("Reset today's step count and re-sync from the sensor?")) {
+                    resetStepTracking();
+                  }
+                }}
+                className="min-h-[44px] px-3 rounded-full border border-[#0A0A0A]/20 dark:border-white/20 text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-[#0A0A0A]/5 dark:hover:bg-white/5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px]">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#0A0A0A]/55 dark:text-white/50">Raw counter</span>
+                <span className="font-semibold tabular-nums">
+                  {stepDiagnostics.raw.toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#0A0A0A]/55 dark:text-white/50">Boot count</span>
+                <span className="font-semibold tabular-nums">{stepDiagnostics.bootCount}</span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#0A0A0A]/55 dark:text-white/50">Sensor</span>
+                <span className="font-semibold">
+                  {stepDiagnostics.sensorPresent ? 'Present' : 'Not found'}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#0A0A0A]/55 dark:text-white/50">Permission</span>
+                <span className="font-semibold">
+                  {stepDiagnostics.permission ? 'Granted' : 'Missing'}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#0A0A0A]/55 dark:text-white/50">Last reading</span>
+                <span className="font-semibold tabular-nums">
+                  {stepDiagnostics.lastUpdate
+                    ? new Date(stepDiagnostics.lastUpdate).toLocaleTimeString()
+                    : '—'}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#0A0A0A]/55 dark:text-white/50">Ready</span>
+                <span className="font-semibold">{stepDiagnostics.ready ? 'Yes' : 'Waiting'}</span>
+              </div>
+            </div>
+
+            {stepDiagnostics.error && (
+              <p className="text-[11px] text-[#FA2A0A] dark:text-[#FF4B2B] break-words">
+                {stepDiagnostics.error}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="border border-[#0A0A0A]/15 dark:border-white/15 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <MapPin
+                  className={`w-4 h-4 ${
+                    locationStatusLabel === 'Location tracking active'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-[#FA2A0A] dark:text-[#FF4B2B]'
+                  }`}
+                />
+                <span className="text-sm font-medium">{locationStatusLabel}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (locationDiagnostics.tracking) {
+                      stopLocationTracking();
+                    } else {
+                      startLocationTracking();
+                    }
+                  }}
+                  className="min-h-[44px] px-3 rounded-full border border-[#0A0A0A]/20 dark:border-white/20 text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-[#0A0A0A]/5 dark:hover:bg-white/5"
+                >
+                  {locationDiagnostics.tracking ? (
+                    <>
+                      <Pause className="w-3.5 h-3.5" />
+                      <span>Stop</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3.5 h-3.5" />
+                      <span>Start</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm("Reset today's step count and GPS distance?")) {
+                      resetStepTracking();
+                    }
+                  }}
+                  className="min-h-[44px] px-3 rounded-full border border-[#0A0A0A]/20 dark:border-white/20 text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-[#0A0A0A]/5 dark:hover:bg-white/5"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px]">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#0A0A0A]/55 dark:text-white/50">Distance today</span>
+                <span className="font-semibold tabular-nums">
+                  {locationDiagnostics.distanceMeters >= 1000
+                    ? `${(locationDiagnostics.distanceMeters / 1000).toFixed(2)} km`
+                    : `${Math.round(locationDiagnostics.distanceMeters)} m`}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#0A0A0A]/55 dark:text-white/50">Accuracy</span>
+                <span className="font-semibold tabular-nums">
+                  {locationDiagnostics.accuracy > 0
+                    ? `±${Math.round(locationDiagnostics.accuracy)} m`
+                    : '—'}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#0A0A0A]/55 dark:text-white/50">Provider</span>
+                <span className="font-semibold uppercase">
+                  {locationDiagnostics.provider || '—'}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#0A0A0A]/55 dark:text-white/50">Permission</span>
+                <span className="font-semibold">
+                  {locationDiagnostics.permission ? 'Granted' : 'Missing'}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#0A0A0A]/55 dark:text-white/50">Last fix</span>
+                <span className="font-semibold tabular-nums">
+                  {locationDiagnostics.lastFix
+                    ? new Date(locationDiagnostics.lastFix).toLocaleTimeString()
+                    : '—'}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#0A0A0A]/55 dark:text-white/50">Tracking</span>
+                <span className="font-semibold">
+                  {locationDiagnostics.tracking ? 'Yes' : 'No'}
+                </span>
+              </div>
+            </div>
+
+            {locationDiagnostics.error && (
+              <p className="text-[11px] text-[#FA2A0A] dark:text-[#FF4B2B] break-words">
+                {locationDiagnostics.error}
+              </p>
+            )}
+          </div>
+        )}
+
+        {settings.stepCountingMethod === 'sensor' ? (
+          <div>
+            <div className="flex items-baseline justify-between mb-2">
+              <label className="text-xs font-medium text-[#0A0A0A]/60 dark:text-white/55">
+                Step Calibration
+              </label>
+              <span className="text-xs font-semibold tabular-nums">
+                ×{settings.stepCalibration.toFixed(2)}
+              </span>
+            </div>
+            <input
+              type="range"
+              min="0.5"
+              max="1.5"
+              step="0.01"
+              value={settings.stepCalibration}
+              onChange={(e) => updateSettings({ stepCalibration: parseFloat(e.target.value) })}
+              className="w-full cursor-pointer"
+              style={{ accentColor: currentAccent.primaryHex }}
+            />
+            <p className="text-[11px] text-[#0A0A0A]/55 dark:text-white/50 mt-1.5">
+              Adjust if this app's count differs from your phone's health app. 1.00 means no change.
+            </p>
+          </div>
+        ) : (
+          <p className="text-[11px] text-[#0A0A0A]/55 dark:text-white/50">
+            Steps are estimated from distance using your stride length ({settings.strideLengthCm} cm).
+            Adjust it in the Distance section above for a more accurate count.
+          </p>
+        )}
       </section>
 
       {/* 5. Data & Backup */}

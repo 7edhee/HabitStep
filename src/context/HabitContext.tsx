@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
-import { Habit, HabitCompletion, DailyStep, Workout, AppSettings, TargetFps, AnimationSpeed } from '../types';
+import { Habit, HabitCompletion, DailyStep, Workout, AppSettings, TargetFps, AnimationSpeed, StepCountingMethod } from '../types';
 import { currentDateKey } from '../utils/dateUtils';
 import StepSensor from '../plugins/stepSensor';
+import LocationStep from '../plugins/locationStep';
 import confetti from 'canvas-confetti';
 
 interface HabitContextType {
@@ -13,6 +14,9 @@ interface HabitContextType {
   setStepGoal: (goal: number) => void;
   stepSensorAvailable: boolean;
   stepDiagnostics: StepDiagnostics;
+  locationDiagnostics: LocationDiagnostics;
+  startLocationTracking: () => void;
+  stopLocationTracking: () => void;
   resetStepTracking: () => void;
   isSimulatingSteps: boolean;
   toggleStepSimulation: () => void;
@@ -40,7 +44,7 @@ const STORAGE_KEYS = {
   WORKOUTS: 'habitstep_workouts',
   DAILY_STEPS: 'habitstep_daily_steps',
   STEP_GOAL: 'habitstep_step_goal',
-  STEP_BASELINE: 'habitstep_step_baseline_v2',
+  STEP_TRACKER: 'habitstep_step_tracker_v3',
   SETTINGS: 'habitstep_settings_v2'
 };
 
@@ -55,36 +59,56 @@ export interface StepDiagnostics {
   error: string | null;
 }
 
-/**
- * The Android step counter sensor reports a cumulative value since the device
- * booted (and resets to 0 on reboot). We keep a baseline so we can show the
- * number of steps taken *today* instead of the lifetime counter.
- */
-interface StepBaseline {
-  dateKey: string;
-  /** Raw sensor value when the baseline was taken. */
-  raw: number;
-  /** Steps already accumulated today before `raw` was captured. */
-  base: number;
-  /** Android boot count when the baseline was taken (-1 if unknown). */
-  bootCount: number;
-  /** Wall-clock time (ms) when the baseline was captured. */
-  capturedAt: number;
+/** Live state of GPS/location step tracking, surfaced in Settings. */
+export interface LocationDiagnostics {
+  tracking: boolean;
+  permission: boolean;
+  ready: boolean;
+  distanceMeters: number;
+  accuracy: number;
+  provider: string;
+  lastFix: number | null;
+  lastUpdate: number | null;
+  error: string | null;
 }
 
-function readStepBaseline(): StepBaseline | null {
+/**
+ * Incremental step tracker.
+ *
+ * We only ever add *deltas* from the currently selected counting method. This
+ * keeps the day's total intact when switching between the hardware sensor and
+ * location tracking, and means a large absolute sensor value can never be
+ * mistaken for today's steps.
+ */
+interface StepTrackerState {
+  dateKey: string;
+  method: StepCountingMethod;
+  sensorRaw: number | null;
+  sensorBootCount: number;
+  locationDistance: number | null;
+  observedAt: number;
+}
+
+function readStepTrackerState(): StepTrackerState | null {
   try {
-    const stored = localStorage.getItem(STORAGE_KEYS.STEP_BASELINE);
+    const stored = localStorage.getItem(STORAGE_KEYS.STEP_TRACKER);
     if (!stored) return null;
     const parsed = JSON.parse(stored);
     if (
       typeof parsed?.dateKey === 'string' &&
-      typeof parsed?.raw === 'number' &&
-      typeof parsed?.base === 'number' &&
-      typeof parsed?.bootCount === 'number' &&
-      typeof parsed?.capturedAt === 'number'
+      (parsed?.method === 'sensor' || parsed?.method === 'location') &&
+      typeof parsed?.observedAt === 'number'
     ) {
-      return parsed as StepBaseline;
+      return {
+        dateKey: parsed.dateKey,
+        method: parsed.method,
+        sensorRaw: typeof parsed.sensorRaw === 'number' ? parsed.sensorRaw : null,
+        sensorBootCount:
+          typeof parsed.sensorBootCount === 'number' ? parsed.sensorBootCount : -1,
+        locationDistance:
+          typeof parsed.locationDistance === 'number' ? parsed.locationDistance : null,
+        observedAt: parsed.observedAt
+      };
     }
   } catch (e) {
     console.error(e);
@@ -92,17 +116,20 @@ function readStepBaseline(): StepBaseline | null {
   return null;
 }
 
-function writeStepBaseline(baseline: StepBaseline) {
+function writeStepTrackerState(state: StepTrackerState) {
   try {
-    localStorage.setItem(STORAGE_KEYS.STEP_BASELINE, JSON.stringify(baseline));
+    localStorage.setItem(STORAGE_KEYS.STEP_TRACKER, JSON.stringify(state));
   } catch (e) {
     console.error(e);
   }
 }
 
-function clearStepBaseline() {
+function clearStepTrackerState() {
   try {
-    localStorage.removeItem(STORAGE_KEYS.STEP_BASELINE);
+    localStorage.removeItem(STORAGE_KEYS.STEP_TRACKER);
+    // Clean up baselines written by older versions.
+    localStorage.removeItem('habitstep_step_baseline_v2');
+    localStorage.removeItem('habitstep_step_baseline');
   } catch (e) {
     console.error(e);
   }
@@ -117,6 +144,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   enableVibration: true,
   strideLengthCm: 75,
   stepCalibration: 1,
+  stepCountingMethod: 'sensor',
   showDistance: true,
   targetFps: 60,
   animationSpeed: 'smooth',
@@ -210,7 +238,11 @@ function sanitizeSettings(raw: Partial<AppSettings> | null | undefined, fallback
     stepCalibration:
       typeof raw.stepCalibration === 'number' && isFinite(raw.stepCalibration)
         ? Math.min(1.5, Math.max(0.5, raw.stepCalibration))
-        : fallback.stepCalibration
+        : fallback.stepCalibration,
+    stepCountingMethod:
+      raw.stepCountingMethod === 'sensor' || raw.stepCountingMethod === 'location'
+        ? raw.stepCountingMethod
+        : fallback.stepCountingMethod
   };
 }
 
@@ -297,7 +329,7 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     dailyStepsHistoryRef.current = dailyStepsHistory;
   }, [dailyStepsHistory]);
 
-  // Step sensor availability & simulation
+  // Step counting state & simulation
   const [stepSensorAvailable, setStepSensorAvailable] = useState<boolean>(false);
   const [isSimulatingSteps, setIsSimulatingSteps] = useState<boolean>(false);
   const [stepDiagnostics, setStepDiagnostics] = useState<StepDiagnostics>({
@@ -309,11 +341,19 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     lastUpdate: null,
     error: null
   });
-  const stepRawRef = useRef<number>(0);
-  const stepBootCountRef = useRef<number>(-1);
-  const stepReadyRef = useRef<boolean>(false);
-  const stepGlitchCountRef = useRef<number>(0);
+  const [locationDiagnostics, setLocationDiagnostics] = useState<LocationDiagnostics>({
+    tracking: false,
+    permission: false,
+    ready: false,
+    distanceMeters: 0,
+    accuracy: -1,
+    provider: '',
+    lastFix: null,
+    lastUpdate: null,
+    error: null
+  });
   const stepMigrationDoneRef = useRef<boolean>(false);
+  const locationTrackingRef = useRef<boolean>(false);
 
   // Dark mode resolution
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
@@ -478,24 +518,27 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     [habits, settings.enableConfetti, triggerHaptic]
   );
 
+  // Add a positive step delta to today's total (incremental tracking).
+  const applyStepDelta = useCallback(
+    (delta: number, key: string) => {
+      if (!delta) return;
+      const current = dailyStepsHistoryRef.current[key] ?? 0;
+      const next = Math.max(0, current + delta);
+      dailyStepsHistoryRef.current = { ...dailyStepsHistoryRef.current, [key]: next };
+      setDailyStepsHistory((prev) =>
+        prev[key] === next ? prev : { ...prev, [key]: next }
+      );
+      syncStepHabits(next, key);
+    },
+    [syncStepHabits]
+  );
+
   // Add / set steps
   const setSteps = useCallback(
     (count: number) => {
       const key = currentDateKey();
       const clamped = Math.max(0, count);
-      // Manual correction: re-anchor the sensor baseline to the current raw
-      // reading so future sensor steps continue from the corrected value
-      // instead of overwriting it on the next poll.
-      if (stepReadyRef.current) {
-        writeStepBaseline({
-          dateKey: key,
-          raw: stepRawRef.current,
-          base: clamped,
-          bootCount: stepBootCountRef.current,
-          capturedAt: Date.now()
-        });
-        stepGlitchCountRef.current = 0;
-      }
+      dailyStepsHistoryRef.current = { ...dailyStepsHistoryRef.current, [key]: clamped };
       setDailyStepsHistory((prev) => ({
         ...prev,
         [key]: clamped
@@ -507,26 +550,98 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   );
 
   const resetStepTracking = useCallback(() => {
-    clearStepBaseline();
-    stepGlitchCountRef.current = 0;
+    clearStepTrackerState();
     const key = currentDateKey();
+    dailyStepsHistoryRef.current = { ...dailyStepsHistoryRef.current, [key]: 0 };
     setDailyStepsHistory((prev) => (prev[key] === 0 ? prev : { ...prev, [key]: 0 }));
     setStepDiagnostics((prev) => ({ ...prev, lastUpdate: null }));
+    setLocationDiagnostics((prev) => ({
+      ...prev,
+      distanceMeters: 0,
+      ready: false,
+      lastFix: null
+    }));
+    try {
+      LocationStep.reset().catch(() => {});
+    } catch {
+      // Plugin unavailable (web/desktop)
+    }
     triggerHaptic();
+  }, [triggerHaptic]);
+
+  const startLocationTracking = useCallback(async () => {
+    try {
+      const status = await LocationStep.start();
+      const distance = Math.max(0, Number(status.distanceMeters) || 0);
+      locationTrackingRef.current = !!status.tracking;
+      setLocationDiagnostics({
+        tracking: !!status.tracking,
+        permission: !!status.permission,
+        ready: !!status.ready,
+        distanceMeters: distance,
+        accuracy: Number(status.accuracy) || -1,
+        provider: status.provider || '',
+        lastFix: status.lastFix ? Number(status.lastFix) : null,
+        lastUpdate: Date.now(),
+        error: null
+      });
+      // Anchor the incremental tracker at the current distance so switching
+      // to location mode never causes a jump in today's step count.
+      writeStepTrackerState({
+        dateKey: currentDateKey(),
+        method: 'location',
+        sensorRaw: null,
+        sensorBootCount: -1,
+        locationDistance: distance,
+        observedAt: Date.now()
+      });
+      triggerHaptic();
+    } catch (e) {
+      setLocationDiagnostics((prev) => ({
+        ...prev,
+        tracking: false,
+        error: String((e as Error)?.message ?? e)
+      }));
+    }
+  }, [triggerHaptic]);
+
+  const stopLocationTracking = useCallback(async () => {
+    try {
+      const status = await LocationStep.stop();
+      locationTrackingRef.current = false;
+      setLocationDiagnostics((prev) => ({
+        ...prev,
+        tracking: false,
+        permission: !!status.permission,
+        ready: !!status.ready,
+        distanceMeters: Math.max(0, Number(status.distanceMeters) || 0),
+        accuracy: Number(status.accuracy) || -1,
+        provider: status.provider || '',
+        lastFix: status.lastFix ? Number(status.lastFix) : null,
+        lastUpdate: Date.now(),
+        error: null
+      }));
+      triggerHaptic();
+    } catch (e) {
+      setLocationDiagnostics((prev) => ({
+        ...prev,
+        tracking: false,
+        error: String((e as Error)?.message ?? e)
+      }));
+    }
   }, [triggerHaptic]);
 
   const addSteps = useCallback(
     (count: number) => {
       const key = currentDateKey();
-      setDailyStepsHistory((prev) => {
-        const current = prev[key] ?? 0;
-        const nextSteps = Math.max(0, current + count);
-        syncStepHabits(nextSteps, key);
-        return {
-          ...prev,
-          [key]: nextSteps
-        };
-      });
+      const current = dailyStepsHistoryRef.current[key] ?? 0;
+      const nextSteps = Math.max(0, current + count);
+      dailyStepsHistoryRef.current = { ...dailyStepsHistoryRef.current, [key]: nextSteps };
+      setDailyStepsHistory((prev) => ({
+        ...prev,
+        [key]: nextSteps
+      }));
+      syncStepHabits(nextSteps, key);
       triggerHaptic();
     },
     [syncStepHabits, triggerHaptic]
@@ -546,8 +661,9 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     triggerHaptic();
   }, [triggerHaptic]);
 
-  // Real device step sensor via Capacitor native plugin — poll & sync steps into state
+  // Hardware step sensor (motion) — incremental, delta-based counting.
   useEffect(() => {
+    if (settings.stepCountingMethod !== 'sensor') return;
     let cancelled = false;
     let sensorErrorLogged = false;
 
@@ -562,10 +678,6 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         const raw = Math.max(0, Math.floor(res?.steps ?? 0));
         const bootCount = typeof res?.bootCount === 'number' ? res.bootCount : -1;
 
-        stepRawRef.current = raw;
-        stepBootCountRef.current = bootCount;
-        stepReadyRef.current = !!res?.ready;
-
         setStepDiagnostics({
           sensorPresent: !!res?.sensorPresent,
           permission: !!res?.permission,
@@ -577,71 +689,63 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         });
 
         // Ignore the plugin's default 0 until the sensor has produced a real
-        // reading; otherwise 0 would be saved as the baseline and the full
-        // lifetime counter would show up as "steps today".
+        // reading. We only ever add deltas, so the absolute lifetime counter
+        // can never appear as today's steps.
         if (!res?.ready) return;
 
-        // Raw value is cumulative since boot, so derive today's steps from a baseline
         const key = currentDateKey();
-        let baseline = readStepBaseline();
+        const previous = readStepTrackerState();
 
-        if (!baseline) {
-          // First reading ever (or invalid/old baseline): anchor here.
-          baseline = { dateKey: key, raw, base: 0, bootCount, capturedAt: now };
-          writeStepBaseline(baseline);
-        } else if (baseline.dateKey !== key) {
-          // New day: start counting from the current reading.
-          baseline = { dateKey: key, raw, base: 0, bootCount, capturedAt: now };
-          writeStepBaseline(baseline);
-        } else if (
-          baseline.bootCount !== -1 &&
-          bootCount !== -1 &&
-          baseline.bootCount !== bootCount
+        if (
+          !previous ||
+          previous.dateKey !== key ||
+          previous.method !== 'sensor' ||
+          previous.sensorRaw === null
         ) {
-          // Device rebooted: the counter restarted, so carry over the steps
-          // already recorded today to keep the total continuous.
-          const carriedOver = dailyStepsHistoryRef.current[key] ?? 0;
-          baseline = { dateKey: key, raw, base: carriedOver, bootCount, capturedAt: now };
-          writeStepBaseline(baseline);
-        } else if (raw < baseline.raw) {
-          // The counter went backwards without a reboot: sensor glitch.
-          // Ignore a few readings instead of resetting the day's progress.
-          stepGlitchCountRef.current += 1;
-          if (stepGlitchCountRef.current < 3) return;
-          baseline = { dateKey: key, raw, base: 0, bootCount, capturedAt: now };
-          writeStepBaseline(baseline);
-        } else {
-          // Reject physically impossible jumps (e.g. a full lifetime counter
-          // suddenly appearing as today's steps).
-          const elapsedSec = Math.max(0, (now - baseline.capturedAt) / 1000);
-          const delta = raw - baseline.raw;
-          const maxPlausible = elapsedSec * 6 + 200;
-          if (delta > maxPlausible) {
-            stepGlitchCountRef.current += 1;
-            if (stepGlitchCountRef.current < 3) return;
-            // Persistent anomaly: re-anchor rather than freeze the counter.
-            baseline = { dateKey: key, raw, base: 0, bootCount, capturedAt: now };
-            writeStepBaseline(baseline);
-          } else {
-            stepGlitchCountRef.current = 0;
-          }
+          // First reading of the day, or the user just switched methods:
+          // anchor here without adding the absolute counter.
+          writeStepTrackerState({
+            dateKey: key,
+            method: 'sensor',
+            sensorRaw: raw,
+            sensorBootCount: bootCount,
+            locationDistance: previous?.locationDistance ?? null,
+            observedAt: now
+          });
+          setStepSensorAvailable(true);
+          return;
         }
 
-        const delta = Math.max(0, raw - baseline.raw);
-        const steps = Math.max(
-          0,
-          baseline.base + Math.round(delta * settings.stepCalibration)
-        );
-        stepGlitchCountRef.current = 0;
-        setDailyStepsHistory((prev) =>
-          prev[key] === steps ? prev : { ...prev, [key]: steps }
-        );
-        syncStepHabits(steps, key);
+        const prevRaw = previous.sensorRaw;
+        const rebooted =
+          previous.sensorBootCount !== -1 &&
+          bootCount !== -1 &&
+          previous.sensorBootCount !== bootCount;
+        const elapsedSec = Math.max(0, (now - previous.observedAt) / 1000);
+        let deltaRaw = raw - prevRaw;
+
+        // Ignore reboots, counter resets and impossible jumps; move the
+        // reference forward so the next delta is measured from the new value.
+        if (rebooted || deltaRaw < 0 || deltaRaw > elapsedSec * 6 + 200) {
+          deltaRaw = 0;
+        }
+
+        writeStepTrackerState({
+          dateKey: key,
+          method: 'sensor',
+          sensorRaw: raw,
+          sensorBootCount: bootCount,
+          locationDistance: previous.locationDistance,
+          observedAt: now
+        });
+
+        if (deltaRaw > 0) {
+          applyStepDelta(Math.round(deltaRaw * settings.stepCalibration), key);
+        }
         setStepSensorAvailable(true);
       } catch (e) {
         // Native step sensor plugin unavailable (web/desktop), permission
         // denied, or a permission request is already in progress.
-        stepReadyRef.current = false;
         setStepDiagnostics((prev) => ({
           ...prev,
           ready: false,
@@ -654,23 +758,168 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }
     };
 
-    // One-time cleanup of stale "today" values from versions that lacked a
-    // valid sensor baseline (e.g. the 46,000+ jump).
-    if (!stepMigrationDoneRef.current) {
-      stepMigrationDoneRef.current = true;
-      const key = currentDateKey();
-      if (!readStepBaseline()) {
-        setDailyStepsHistory((prev) => (prev[key] === 0 ? prev : { ...prev, [key]: 0 }));
-      }
-    }
-
     loadDeviceSteps();
     const intervalId = setInterval(loadDeviceSteps, 2000);
     return () => {
       cancelled = true;
       clearInterval(intervalId);
     };
-  }, [syncStepHabits, isSimulatingSteps, settings.stepCalibration]);
+  }, [
+    applyStepDelta,
+    isSimulatingSteps,
+    settings.stepCalibration,
+    settings.stepCountingMethod
+  ]);
+
+  // Location (GPS) step counting — converts distance deltas into steps.
+  useEffect(() => {
+    if (settings.stepCountingMethod !== 'location') return;
+    let cancelled = false;
+    let locationErrorLogged = false;
+    let startAttempted = false;
+
+    const applyStatus = (status: Awaited<ReturnType<typeof LocationStep.getStatus>>) => {
+      const now = Date.now();
+      const distance = Math.max(0, Number(status.distanceMeters) || 0);
+      locationTrackingRef.current = !!status.tracking;
+
+      setLocationDiagnostics({
+        tracking: !!status.tracking,
+        permission: !!status.permission,
+        ready: !!status.ready,
+        distanceMeters: distance,
+        accuracy: Number(status.accuracy) || -1,
+        provider: status.provider || '',
+        lastFix: status.lastFix ? Number(status.lastFix) : null,
+        lastUpdate: now,
+        error: null
+      });
+
+      const key = currentDateKey();
+      const previous = readStepTrackerState();
+
+      if (
+        !previous ||
+        previous.dateKey !== key ||
+        previous.method !== 'location' ||
+        previous.locationDistance === null
+      ) {
+        writeStepTrackerState({
+          dateKey: key,
+          method: 'location',
+          sensorRaw: previous?.sensorRaw ?? null,
+          sensorBootCount: previous?.sensorBootCount ?? -1,
+          locationDistance: distance,
+          observedAt: now
+        });
+        return;
+      }
+
+      const prevDistance = previous.locationDistance;
+      let deltaMeters = distance - prevDistance;
+      // Plugin reset or an unrealistic jump: move the reference forward.
+      // Allow for legitimate distance accumulated while the app was in the
+      // background (the native listener keeps recording).
+      const elapsedSec = Math.max(0, (now - previous.observedAt) / 1000);
+      const maxPlausibleMeters = elapsedSec * 3 + 100;
+      if (deltaMeters < 0 || deltaMeters > maxPlausibleMeters) {
+        deltaMeters = 0;
+      }
+
+      writeStepTrackerState({
+        dateKey: key,
+        method: 'location',
+        sensorRaw: previous.sensorRaw,
+        sensorBootCount: previous.sensorBootCount,
+        locationDistance: distance,
+        observedAt: now
+      });
+
+      const strideMeters = settings.strideLengthCm / 100;
+      if (deltaMeters > 0 && strideMeters > 0) {
+        applyStepDelta(Math.round(deltaMeters / strideMeters), key);
+      }
+      setStepSensorAvailable(true);
+    };
+
+    const reportError = (e: unknown) => {
+      if (!locationErrorLogged) {
+        console.warn('Location step tracking unavailable:', e);
+        locationErrorLogged = true;
+      }
+      setLocationDiagnostics((prev) => ({
+        ...prev,
+        tracking: false,
+        error: String((e as Error)?.message ?? e)
+      }));
+    };
+
+    // Re-arm the native location listener after a cold start. Permission is
+    // requested here on first use; a denial is surfaced in diagnostics and the
+    // user can retry from Settings.
+    const ensureStarted = async () => {
+      if (startAttempted) return;
+      startAttempted = true;
+      try {
+        const status = await LocationStep.start();
+        if (!cancelled) applyStatus(status);
+      } catch (e) {
+        if (!cancelled) reportError(e);
+      }
+    };
+
+    const pollLocation = async () => {
+      // Don't let live location readings overwrite the step simulator.
+      if (isSimulatingSteps) return;
+      try {
+        const status = await LocationStep.getStatus();
+        if (cancelled) return;
+        applyStatus(status);
+      } catch (e) {
+        if (!cancelled) reportError(e);
+      }
+    };
+
+    ensureStarted();
+    pollLocation();
+    const intervalId = setInterval(pollLocation, 2000);
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+    };
+  }, [applyStepDelta, isSimulatingSteps, settings.stepCountingMethod, settings.strideLengthCm]);
+
+  // Stop the native location listener when the user switches back to the
+  // hardware sensor (or location tracking is otherwise not the active method).
+  useEffect(() => {
+    if (settings.stepCountingMethod === 'location') return;
+    try {
+      LocationStep.stop().catch(() => {});
+    } catch {
+      // Plugin unavailable (web/desktop)
+    }
+  }, [settings.stepCountingMethod]);
+
+  // One-time migration to the incremental step engine. Old baselines are
+  // discarded; a normal day total is preserved, while a leftover impossible
+  // value from older versions (e.g. the 46,000+ jump) is cleared.
+  useEffect(() => {
+    if (stepMigrationDoneRef.current) return;
+    stepMigrationDoneRef.current = true;
+    try {
+      if (localStorage.getItem('habitstep_step_engine_v3_migrated')) return;
+      localStorage.setItem('habitstep_step_engine_v3_migrated', '1');
+    } catch {
+      return;
+    }
+    clearStepTrackerState();
+    const key = currentDateKey();
+    const current = dailyStepsHistoryRef.current[key] ?? 0;
+    if (current > 40000) {
+      dailyStepsHistoryRef.current = { ...dailyStepsHistoryRef.current, [key]: 0 };
+      setDailyStepsHistory((prev) => (prev[key] === 0 ? prev : { ...prev, [key]: 0 }));
+    }
+  }, []);
 
   // Add habit
   const addHabit = useCallback(
@@ -797,8 +1046,7 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setDailyStepsHistory({ [key]: 3420 });
     setStepGoal(DEFAULT_STEP_GOAL);
     setSettings(DEFAULT_SETTINGS);
-    clearStepBaseline();
-    stepGlitchCountRef.current = 0;
+    clearStepTrackerState();
     triggerHaptic();
   }, [triggerHaptic]);
 
@@ -809,8 +1057,7 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setWorkouts([]);
     const key = currentDateKey();
     setDailyStepsHistory({ [key]: 0 });
-    clearStepBaseline();
-    stepGlitchCountRef.current = 0;
+    clearStepTrackerState();
     triggerHaptic();
   }, [triggerHaptic]);
 
@@ -875,6 +1122,9 @@ export const HabitProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         setStepGoal,
         stepSensorAvailable,
         stepDiagnostics,
+        locationDiagnostics,
+        startLocationTracking,
+        stopLocationTracking,
         resetStepTracking,
         isSimulatingSteps,
         toggleStepSimulation,

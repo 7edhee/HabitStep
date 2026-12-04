@@ -38,6 +38,9 @@ export type TargetFps = 30 | 60 | 90 | 120;
 
 export type AnimationSpeed = 'instant' | 'snappy' | 'smooth';
 
+/** How steps are counted: hardware motion sensor or GPS/location distance. */
+export type StepCountingMethod = 'sensor' | 'location';
+
 export interface AppSettings {
   themeMode: ThemeMode;
   accentColor: AccentColor;
@@ -46,6 +49,7 @@ export interface AppSettings {
   strideLengthCm: number;
   /** Multiplier applied to new sensor steps to calibrate against another tracker. */
   stepCalibration: number;
+  stepCountingMethod: StepCountingMethod;
   showDistance: boolean;
   targetFps: TargetFps;
   animationSpeed: AnimationSpeed;

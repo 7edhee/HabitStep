@@ -157,7 +157,11 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({ onGoToHabits }) => {
             </h1>
             <p className="mt-2 text-xs font-medium text-[#0A0A0A]/55 dark:text-white/50 tabular-nums">
               {formatFriendlyDate(todayKey)}
-              {isSimulatingSteps ? ' · Simulator running' : ''}
+              {isSimulatingSteps
+                ? ' · Simulator running'
+                : settings.stepCountingMethod === 'location'
+                ? ' · GPS counting'
+                : ''}
             </p>
           </div>
 

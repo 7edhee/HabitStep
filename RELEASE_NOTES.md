@@ -4,19 +4,20 @@ HabitStep is an offline Android habit tracker, workout log and step counter. All
 
 ### New features
 
-- **Step Sensor diagnostics** in Settings: live status, raw hardware counter, boot count, permission state, last reading time and any sensor error.
-- **Step calibration** slider (×0.50–×1.50): align the app's step count with your phone's built-in health tracker. Adjusts only new steps; 1.00 means no change.
-- **Reset step tracking** button: clears today's baseline and re-syncs from the current sensor reading.
-- Step readings now update every **2 seconds** (previously 5) for a more responsive count.
+- **Two step counting methods** — choose in **Settings → Step Counting**:
+  - **Motion Sensor** — uses the phone's hardware step counter. Very low battery use, works indoors.
+  - **Location (GPS)** — tracks walking distance from GPS and converts it into steps using your stride length. Useful when the motion sensor is missing or inaccurate.
+- **Location diagnostics**: live tracking status, distance today, accuracy, provider, last GPS fix, and permission state, plus Start/Stop and Reset controls.
+- The day's total is now built from **incremental deltas** and kept intact when switching between methods — switching never causes a jump or double count.
+- Readings are applied as soon as you return to the app, and all counting stays entirely on-device.
 
 ### Fixes
 
-- Detects **device reboots** using Android's boot count. The counter reset is handled without losing today's progress, and a temporary counter drop is no longer mistaken for a reboot.
-- Rejects **physically impossible jumps** (such as the full lifetime counter suddenly appearing as today's steps) and self-heals if an anomaly persists.
-- Old/invalid baselines from previous versions are discarded automatically, so any leftover 46,000+ value is cleared on first launch after updating.
-- Step sensor permission (`ACTIVITY_RECOGNITION`) is still requested on Android 10+ / Android 16, and the listener re-registers when returning to the app.
-- Manual step corrections (step editor) now re-anchor the sensor baseline, so they are no longer overwritten by the next sensor poll.
-- App shell uses a fixed height (`h-screen` + `overflow-hidden`) so the main content area scrolls correctly.
+- Location mode ignores GPS jitter, poor-accuracy fixes, vehicle/cycling speeds, and single bad jumps so only real walking distance is counted.
+- The native location listener is stopped automatically when you switch back to the motion sensor, saving battery.
+- Old step-engine baselines are discarded on first launch after updating. A normal day total is kept, while a leftover impossible value (such as 46,000+) is cleared.
+- Location permission (`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`) is requested at runtime, and GPS is optional in the manifest so devices without GPS can still install the app.
+- Step Sensor diagnostics and calibration from v1.0.4 are retained, including reboot/glitch detection and the impossible-jump guard.
 
 ### Removals
 
@@ -25,3 +26,5 @@ HabitStep is an offline Android habit tracker, workout log and step counter. All
 ---
 
 Install the APK below. To update, install over the existing app; your local data is preserved.
+
+**Note:** Location mode needs GPS/location permission and works best outdoors. It estimates steps from distance, so the count depends on your stride length (adjustable in Settings → Distance).
