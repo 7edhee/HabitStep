@@ -4,14 +4,15 @@ HabitStep is an offline Android habit tracker, workout log and step counter. All
 
 ### New features
 
-- **In-app Privacy Policy** — open **Settings → Privacy → Read Privacy Policy**. It works fully offline and explains, in plain language, that HabitStep collects no data.
-- The policy covers what is (not) collected, where data is stored, the step-sensor and optional GPS permissions, network use, third parties, and how to delete your data.
-- Added a public [`PRIVACY_POLICY.md`](https://github.com/7edhee/HabitStep/blob/master/PRIVACY_POLICY.md) to the repository for store listings or sharing.
+- **Community & Support section in Settings** — shows the app repository at `github.com/7edhee/HabitStep` and asks users to star the repo if HabitStep helps them.
+- **In-app issue reporting** — choose a category (Bug, Feature, Other), write a title and description, and optionally include app/device details (app version, platform, counting method, user agent).
+- **Copy Report** copies the formatted report to the clipboard, and **Open on GitHub** opens a prefilled new-issue page in your browser. Nothing is sent anywhere until you press the button yourself.
+- A **Browse existing issues** link goes straight to the repository's issue list.
 
 ### Fixes
 
-- Disabled Android cloud auto-backup (`allowBackup="false"`) so the operating system cannot copy app data off the device. Use the in-app JSON export if you want a manual backup.
-- No functional changes to step counting, diagnostics, calibration, or offline backup from v1.0.5.
+- Release APKs are now published as **`HabitStep<version>.apk`** (for example, `HabitStep1.0.7.apk`) instead of `app-release.apk`, making downloads easy to identify.
+- The app version shown in issue reports is injected at build time from `package.json`, so it always matches the release.
 
 ### Removals
 

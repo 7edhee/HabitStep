@@ -57,7 +57,7 @@ This project includes a Capacitor Android wrapper in `android/` (`com.example.ha
 - **GitHub Actions (No local Android Studio required)**:
   1. Push or export this repository to GitHub.
   2. Open the **Actions** tab and run (or wait for) the **Build Android APK** workflow.
-  3. The workflow publishes a GitHub Release tagged `v<version>` containing an APK named **`HabitStep<version>.apk`** (for example, `HabitStep1.0.6.apk`).
+  3. The workflow publishes a GitHub Release tagged `v<version>` containing an APK named **`HabitStep<version>.apk`** (for example, `HabitStep1.0.7.apk`).
 
 - **Local Android Studio**:
   1. Run `npm run cap:sync`.

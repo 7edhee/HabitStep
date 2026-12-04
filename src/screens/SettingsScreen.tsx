@@ -19,10 +19,33 @@ import {
   Navigation,
   MapPin,
   ShieldCheck,
-  ChevronRight
+  ChevronRight,
+  Star,
+  Code2,
+  Bug,
+  Lightbulb,
+  MessageSquarePlus,
+  Copy,
+  ExternalLink
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { Capacitor } from '@capacitor/core';
 import { PrivacyPolicyScreen } from './PrivacyPolicyScreen';
+
+type IssueCategory = 'bug' | 'feature' | 'other';
+
+const ISSUE_CATEGORIES: {
+  id: IssueCategory;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'bug', label: 'Bug', icon: Bug },
+  { id: 'feature', label: 'Feature', icon: Lightbulb },
+  { id: 'other', label: 'Other', icon: MessageSquarePlus }
+];
+
+const REPO_URL = 'https://github.com/7edhee/HabitStep';
+const ISSUES_URL = `${REPO_URL}/issues`;
 
 const FPS_OPTIONS: TargetFps[] = [30, 60, 90, 120];
 const SPEED_OPTIONS: { id: AnimationSpeed; label: string }[] = [
@@ -51,6 +74,11 @@ export const SettingsScreen: React.FC = () => {
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
+  const [issueCategory, setIssueCategory] = useState<IssueCategory>('bug');
+  const [issueTitle, setIssueTitle] = useState('');
+  const [issueDetails, setIssueDetails] = useState('');
+  const [includeDeviceInfo, setIncludeDeviceInfo] = useState(true);
+  const [issueCopied, setIssueCopied] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Interactive FPS Motion Calibration Track state
@@ -167,6 +195,55 @@ export const SettingsScreen: React.FC = () => {
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const buildIssueBody = () => {
+    const categoryLabel =
+      ISSUE_CATEGORIES.find((category) => category.id === issueCategory)?.label ?? 'Report';
+    const parts = [`### ${categoryLabel} report`, '', issueDetails.trim()];
+
+    if (includeDeviceInfo) {
+      const platform = Capacitor.getPlatform();
+      parts.push(
+        '',
+        '### App details',
+        '',
+        `- App version: ${__APP_VERSION__}`,
+        `- Platform: ${platform}`,
+        `- Step counting method: ${
+          settings.stepCountingMethod === 'sensor' ? 'Motion sensor' : 'Location (GPS)'
+        }`,
+        `- Device: ${typeof navigator !== 'undefined' ? navigator.userAgent : 'Unknown'}`
+      );
+    }
+
+    return parts.join('\n');
+  };
+
+  const issueUrl = `https://github.com/7edhee/HabitStep/issues/new?title=${encodeURIComponent(
+    issueTitle.trim()
+  )}&body=${encodeURIComponent(buildIssueBody())}`;
+
+  const canSubmitIssue = issueTitle.trim().length > 0 && issueDetails.trim().length > 0;
+
+  const handleCopyIssue = async () => {
+    const text = `${issueTitle.trim()}\n\n${buildIssueBody()}`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      setIssueCopied(true);
+      setTimeout(() => setIssueCopied(false), 2500);
+    } catch (_) {}
   };
 
   if (showPrivacyPolicy) {
@@ -881,6 +958,202 @@ export const SettingsScreen: React.FC = () => {
           No account, no analytics, no ads, no tracking. Step-sensor and optional location data
           are processed on-device only and never transmitted.
         </p>
+      </section>
+
+      {/* 7. Community & Support */}
+      <section className="px-5 py-6 border-b border-[#0A0A0A]/15 dark:border-white/15 space-y-5">
+        <div>
+          <h2 className="text-base font-semibold tracking-tight">Community &amp; Support</h2>
+          <p className="text-xs text-[#0A0A0A]/55 dark:text-white/50 mt-0.5">
+            HabitStep is free and open source. Star the repository and report issues on GitHub.
+          </p>
+        </div>
+
+        {/* Repository + star call to action */}
+        <div className="border border-[#0A0A0A]/15 dark:border-white/15 p-4 space-y-3">
+          <div className="flex items-center gap-2.5">
+            <Code2 className="w-4 h-4 shrink-0" style={{ color: currentAccent.primaryHex }} />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold tracking-tight">7edhee/HabitStep</p>
+              <a
+                href={REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] font-medium underline underline-offset-2 break-all text-[#0A0A0A]/60 dark:text-white/55"
+              >
+                github.com/7edhee/HabitStep
+              </a>
+            </div>
+          </div>
+          <p className="text-xs text-[#0A0A0A]/60 dark:text-white/55 leading-relaxed">
+            If HabitStep helps you, please give the repository a star. It helps other people find
+            the app and keeps development going.
+          </p>
+          <a
+            href={REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`w-full min-h-[48px] rounded-full flex items-center justify-center gap-2 text-xs font-semibold text-white transition-opacity hover:opacity-85 ${currentAccent.bgClass}`}
+          >
+            <Star className="w-4 h-4" />
+            <span>Star on GitHub</span>
+          </a>
+        </div>
+
+        {/* Issue report */}
+        <div className="border border-[#0A0A0A]/15 dark:border-white/15 p-4 space-y-4">
+          <div>
+            <p className="text-sm font-semibold tracking-tight flex items-center gap-2">
+              <Bug className="w-4 h-4" style={{ color: currentAccent.primaryHex }} />
+              <span>Report an Issue</span>
+            </p>
+            <p className="text-[11px] text-[#0A0A0A]/55 dark:text-white/50 mt-1 leading-relaxed">
+              Found a bug or have an idea? Write it here, then open it on GitHub. Nothing leaves
+              your device until you tap the button.
+            </p>
+          </div>
+
+          {/* Category */}
+          <div>
+            <span className="block text-xs font-medium text-[#0A0A0A]/60 dark:text-white/55 mb-2">
+              Category
+            </span>
+            <div className="grid grid-cols-3 border border-[#0A0A0A]/20 dark:border-white/20">
+              {ISSUE_CATEGORIES.map((category, idx) => {
+                const Icon = category.icon;
+                const isSelected = issueCategory === category.id;
+                return (
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() => setIssueCategory(category.id)}
+                    className={`min-h-[44px] flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      idx < ISSUE_CATEGORIES.length - 1
+                        ? 'border-r border-[#0A0A0A]/20 dark:border-white/20'
+                        : ''
+                    } ${
+                      isSelected
+                        ? 'bg-[#0A0A0A] text-[#F2F0EB] dark:bg-[#F2F0EB] dark:text-[#0A0A0A]'
+                        : 'hover:bg-[#0A0A0A]/5 dark:hover:bg-white/5'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{category.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Title */}
+          <div>
+            <label
+              htmlFor="issue-title"
+              className="block text-xs font-medium text-[#0A0A0A]/60 dark:text-white/55 mb-1.5"
+            >
+              Title
+            </label>
+            <input
+              id="issue-title"
+              type="text"
+              value={issueTitle}
+              onChange={(e) => setIssueTitle(e.target.value)}
+              maxLength={120}
+              placeholder="Short summary of the problem"
+              className="w-full bg-transparent border border-[#0A0A0A]/20 dark:border-white/20 px-3 py-2.5 text-sm focus:outline-none focus:border-[#0A0A0A]/50 dark:focus:border-white/50"
+            />
+          </div>
+
+          {/* Description */}
+          <div>
+            <label
+              htmlFor="issue-details"
+              className="block text-xs font-medium text-[#0A0A0A]/60 dark:text-white/55 mb-1.5"
+            >
+              Description
+            </label>
+            <textarea
+              id="issue-details"
+              rows={4}
+              value={issueDetails}
+              onChange={(e) => setIssueDetails(e.target.value)}
+              maxLength={4000}
+              placeholder="What happened? What did you expect?"
+              className="w-full bg-transparent border border-[#0A0A0A]/20 dark:border-white/20 px-3 py-2.5 text-sm leading-relaxed resize-y focus:outline-none focus:border-[#0A0A0A]/50 dark:focus:border-white/50"
+            />
+          </div>
+
+          {/* Include diagnostics toggle */}
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-medium">Include app &amp; device details</p>
+              <p className="text-[11px] text-[#0A0A0A]/55 dark:text-white/50">
+                App version, platform, counting method, and device user agent.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Toggle app and device details"
+              onClick={() => setIncludeDeviceInfo((prev) => !prev)}
+              className={`min-h-[44px] px-4 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                includeDeviceInfo
+                  ? `${currentAccent.bgClass} text-white`
+                  : 'border border-[#0A0A0A]/25 dark:border-white/25 text-[#0A0A0A]/70 dark:text-white/70'
+              }`}
+            >
+              {includeDeviceInfo ? 'On' : 'Off'}
+            </button>
+          </div>
+
+          {/* Actions */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleCopyIssue}
+              disabled={!canSubmitIssue}
+              className="min-h-[44px] px-4 rounded-full border border-[#0A0A0A]/25 dark:border-white/25 text-xs font-semibold flex items-center gap-2 cursor-pointer hover:bg-[#0A0A0A]/5 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {issueCopied ? (
+                <Check className="w-4 h-4" />
+              ) : (
+                <Copy className="w-4 h-4" />
+              )}
+              <span>{issueCopied ? 'Copied' : 'Copy Report'}</span>
+            </button>
+
+            <a
+              href={canSubmitIssue ? issueUrl : undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => {
+                if (!canSubmitIssue) e.preventDefault();
+              }}
+              aria-disabled={!canSubmitIssue}
+              className={`min-h-[44px] px-4 rounded-full text-xs font-semibold flex items-center gap-2 text-white transition-opacity ${currentAccent.bgClass} ${
+                canSubmitIssue ? 'hover:opacity-85' : 'opacity-40 cursor-not-allowed'
+              }`}
+            >
+              <ExternalLink className="w-4 h-4" />
+              <span>Open on GitHub</span>
+            </a>
+          </div>
+
+          {!canSubmitIssue && (
+            <p className="text-[11px] text-[#0A0A0A]/50 dark:text-white/45">
+              Add a title and description to continue.
+            </p>
+          )}
+
+          <a
+            href={ISSUES_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${currentAccent.textClass} hover:underline`}
+          >
+            <span>Browse existing issues</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </a>
+        </div>
       </section>
 
       <SectionFooter />
