@@ -17,9 +17,12 @@ import {
   Activity,
   Footprints,
   Navigation,
-  MapPin
+  MapPin,
+  ShieldCheck,
+  ChevronRight
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { PrivacyPolicyScreen } from './PrivacyPolicyScreen';
 
 const FPS_OPTIONS: TargetFps[] = [30, 60, 90, 120];
 const SPEED_OPTIONS: { id: AnimationSpeed; label: string }[] = [
@@ -47,6 +50,7 @@ export const SettingsScreen: React.FC = () => {
 
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Interactive FPS Motion Calibration Track state
@@ -56,7 +60,7 @@ export const SettingsScreen: React.FC = () => {
   const [oscillationPos, setOscillationPos] = useState<number>(0.5);
 
   useEffect(() => {
-    if (!isMotionTestRunning || settings.reduceMotion) {
+    if (!isMotionTestRunning || settings.reduceMotion || showPrivacyPolicy) {
       setMeasuredFps(0);
       setFrameMs('0.0');
       return;
@@ -98,7 +102,7 @@ export const SettingsScreen: React.FC = () => {
 
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [isMotionTestRunning, settings.targetFps, settings.animationSpeed, settings.reduceMotion]);
+  }, [isMotionTestRunning, settings.targetFps, settings.animationSpeed, settings.reduceMotion, showPrivacyPolicy]);
 
   const themeModes: { id: ThemeMode; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'light', label: 'Light', icon: Sun },
@@ -164,6 +168,10 @@ export const SettingsScreen: React.FC = () => {
     reader.readAsText(file);
     e.target.value = '';
   };
+
+  if (showPrivacyPolicy) {
+    return <PrivacyPolicyScreen onBack={() => setShowPrivacyPolicy(false)} />;
+  }
 
   return (
     <div className="pb-28 bg-[#E2E0DA] dark:bg-[#121212] min-h-full text-[#0A0A0A] dark:text-[#F2F0EB]">
@@ -846,6 +854,33 @@ export const SettingsScreen: React.FC = () => {
             <span>Clear All Data</span>
           </button>
         </div>
+      </section>
+
+      {/* 6. Privacy */}
+      <section className="px-5 py-6 border-b border-[#0A0A0A]/15 dark:border-white/15 space-y-4">
+        <div>
+          <h2 className="text-base font-semibold tracking-tight">Privacy</h2>
+          <p className="text-xs text-[#0A0A0A]/55 dark:text-white/50 mt-0.5">
+            We don't collect any data. Your habits, steps, and workouts stay on this device.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowPrivacyPolicy(true)}
+          className="w-full min-h-[52px] flex items-center justify-between gap-3 border border-[#0A0A0A]/15 dark:border-white/15 px-4 cursor-pointer hover:bg-[#0A0A0A]/5 dark:hover:bg-white/5"
+        >
+          <span className="flex items-center gap-2.5 text-sm font-semibold">
+            <ShieldCheck className="w-4 h-4" style={{ color: currentAccent.primaryHex }} />
+            <span>Read Privacy Policy</span>
+          </span>
+          <ChevronRight className="w-4 h-4 text-[#0A0A0A]/45 dark:text-white/40" />
+        </button>
+
+        <p className="text-[11px] text-[#0A0A0A]/55 dark:text-white/50 leading-relaxed">
+          No account, no analytics, no ads, no tracking. Step-sensor and optional location data
+          are processed on-device only and never transmitted.
+        </p>
       </section>
 
       <SectionFooter />

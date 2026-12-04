@@ -25,6 +25,7 @@ HabitStep is a responsive daily habit tracker, step counter, and workout logger 
 - **100% Offline & Private**:
   - Persists all habits, completions, daily steps, and workouts locally in browser storage.
   - No external account or network required.
+  - No data collection, analytics, ads, or tracking. See the [Privacy Policy](PRIVACY_POLICY.md).
 
 ## Tech Stack
 
